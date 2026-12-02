@@ -2,7 +2,7 @@
 
 Școală online: cursuri ținute de profesori, la care cursanții se înscriu pe locuri limitate. Același schelet ca `online-shop` (care are și el conturile în Keycloak), cu trei diferențe: trei roluri, profesorul scrie doar la cursurile lui, iar conturile le creează doar adminul (nimeni nu se înregistrează singur).
 
-Cursul e „AI toolkit — Java”: citești un tipar în modelul terminat (`../online-shop/`) și îl aplici în `online-school`, apoi în `online-library`. Fiecare pas: întâi în `online-school` (al doilea exemplu, după model) → apoi în `online-library` la același pas (dovada că tiparul e general) → abia apoi pasul următor.
+Cursul e „AI toolkit — Java”: citești un tipar în modelul terminat (`../agentic-online-shop/`) și îl aplici în `online-school`, apoi în `online-library`. Fiecare pas: întâi în `online-school` (al doilea exemplu, după model) → apoi în `online-library` la același pas (dovada că tiparul e general) → abia apoi pasul următor.
 
 ## Foldere
 

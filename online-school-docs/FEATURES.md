@@ -7,7 +7,7 @@ Fiecare pas are aceeași formă:
 | Câmp | Ce spune |
 |---|---|
 | Construiești | rezultatul pasului |
-| Tipar din model | secțiunea din `online-shop/online-shop-docs/FEATURES.md` (și fișierele din `online-shop/`) de citit înainte |
+| Tipar din model | secțiunea din `agentic-online-shop/online-shop-docs/FEATURES.md` (și fișierele din `agentic-online-shop/`) de citit înainte |
 | NEW | cel mult o noțiune nouă; `—` dacă nu e niciuna |
 | Migrări | fișierele Flyway; numerotarea în `STRUCTURA_BD.md` |
 | Rute | ce apare în `api-contract.md` |
