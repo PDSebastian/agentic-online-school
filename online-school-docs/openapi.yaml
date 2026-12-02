@@ -1,0 +1,1149 @@
+openapi: 3.1.0
+info:
+  title: Online School API
+  description: 'Courses, teachers and enrollments. Accounts live in Keycloak (realm online-school): there are no login or
+    registration routes.'
+  version: 1.0.0
+servers:
+- url: http://localhost:8090
+  description: API started from the IDE, until step O
+- url: http://localhost:8190
+  description: nginx, the single entry from step O
+security:
+- bearerAuth: []
+tags:
+- name: users
+- name: teachers
+- name: courses
+- name: enrollments
+- name: teaching
+- name: admin-enrollments
+paths:
+  /api/users/me:
+    get:
+      tags:
+      - users
+      operationId: me
+      summary: Get the user of the token
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          description: Missing or invalid token
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/teachers:
+    get:
+      tags:
+      - teachers
+      operationId: listTeachers
+      summary: List teachers sorted by name
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TeacherResponse'
+        '401':
+          description: Invalid or expired token sent on a public route (a missing token is accepted)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+      - teachers
+      operationId: createTeacher
+      summary: Create a teacher
+      description: Requires authority `TEACHER_WRITE`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeacherRequest'
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location:
+              description: URL of the created resource
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeacherResponse'
+        '400':
+          description: Invalid body
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: Missing or invalid token
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Token without the required authority
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: Email already used by another teacher
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/teachers/{id}:
+    get:
+      tags:
+      - teachers
+      operationId: getTeacher
+      summary: Get a teacher by id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeacherResponse'
+        '401':
+          description: Invalid or expired token sent on a public route (a missing token is accepted)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: Teacher not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    put:
+      tags:
+      - teachers
+      operationId: updateTeacher
+      summary: Update a teacher
+      description: Requires authority `TEACHER_WRITE`.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeacherRequest'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeacherResponse'
+        '400':
+          description: Invalid body
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: Missing or invalid token
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Token without the required authority
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: Teacher not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: Email already used by another teacher
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+      - teachers
+      operationId: deleteTeacher
+      summary: Delete a teacher
+      description: Requires authority `TEACHER_WRITE`.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          description: Missing or invalid token
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Token without the required authority
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: Teacher not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: Teacher has courses
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/courses:
+    get:
+      tags:
+      - courses
+      operationId: searchCourses
+      summary: Search courses, paginated
+      parameters:
+      - name: teacherId
+        in: query
+        required: false
+        description: Only courses of this teacher
+        schema:
+          type: integer
+          format: int64
+      - name: search
+        in: query
+        required: false
+        description: Text in the title, case-insensitive
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        description: Zero-based page index
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - name: size
+        in: query
+        required: false
+        description: Page size
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 12
+      - name: sort
+        in: query
+        required: false
+        description: Sort field
+        schema:
+          type: string
+          enum:
+          - title
+          - price
+          - createdAt
+          default: title
+      - name: direction
+        in: query
+        required: false
+        description: Sort direction
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: asc
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageResponseCourseResponse'
+        '400':
+          description: Invalid parameters
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: Invalid or expired token sent on a public route (a missing token is accepted)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+      - courses
+      operationId: createCourse
+      summary: Create a course
+      description: Requires authority `COURSE_WRITE`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseRequest'
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location:
+              description: URL of the created resource
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseResponse'
+        '400':
+          description: Invalid body
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: Missing or invalid token
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Token without the required authority
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: Teacher not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: Title already used, or capacity below the active enrollments
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/courses/{id}:
+    get:
+      tags:
+      - courses
+      operationId: getCourse
+      summary: Get a course by id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseResponse'
+        '401':
+          description: Invalid or expired token sent on a public route (a missing token is accepted)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: Course not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    put:
+      tags:
+      - courses
+      operationId: updateCourse
+      summary: Update a course
+      description: Requires authority `COURSE_WRITE`, or `COURSE_WRITE_OWN` on a course of the calling teacher.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseRequest'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseResponse'
+        '400':
+          description: Invalid body
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: Missing or invalid token
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Not the teacher of this course, or teacherId changed by a teacher
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: Course or teacher not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: Title already used, or capacity below the active enrollments
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+      - courses
+      operationId: deleteCourse
+      summary: Delete a course
+      description: Requires authority `COURSE_WRITE`.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          description: Missing or invalid token
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Token without the required authority
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: Course not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: Course has enrollments
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/teaching/courses:
+    get:
+      tags:
+      - teaching
+      operationId: searchTeachingCourses
+      summary: List the courses of the calling teacher, paginated
+      parameters:
+      - name: search
+        in: query
+        required: false
+        description: Text in the title, case-insensitive
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        description: Zero-based page index
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - name: size
+        in: query
+        required: false
+        description: Page size
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 12
+      - name: sort
+        in: query
+        required: false
+        description: Sort field
+        schema:
+          type: string
+          enum:
+          - title
+          - price
+          - createdAt
+          default: title
+      - name: direction
+        in: query
+        required: false
+        description: Sort direction
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: asc
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageResponseCourseResponse'
+        '400':
+          description: Invalid parameters
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: Missing or invalid token
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Token without the required authority
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          $ref: '#/components/responses/ServerError'
+      description: Requires authority `COURSE_WRITE_OWN`. A teacher without a Teacher record gets an empty page.
+  /api/enrollments:
+    get:
+      tags:
+      - enrollments
+      operationId: listMyEnrollments
+      summary: List my enrollments, newest first
+      description: Requires authority `ENROLLMENT_READ_OWN`.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EnrollmentResponse'
+        '401':
+          description: Missing or invalid token
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Token without the required authority
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+      - enrollments
+      operationId: enroll
+      summary: Enroll in a course
+      description: Requires authority `ENROLLMENT_CREATE`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnrollmentRequest'
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location:
+              description: URL of the created resource
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentResponse'
+        '400':
+          description: Invalid body
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: Missing or invalid token
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Token without the required authority
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: Course not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: Course is full, or already enrolled
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/enrollments/{id}:
+    get:
+      tags:
+      - enrollments
+      operationId: getMyEnrollment
+      summary: Get one of my enrollments
+      description: Requires authority `ENROLLMENT_READ_OWN`.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentResponse'
+        '401':
+          description: Missing or invalid token
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Token without the required authority
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: Enrollment not found or not mine
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/enrollments/{id}/cancel:
+    patch:
+      tags:
+      - enrollments
+      operationId: cancelMyEnrollment
+      summary: Cancel one of my enrollments
+      description: Requires authority `ENROLLMENT_CREATE`.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentResponse'
+        '401':
+          description: Missing or invalid token
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Token without the required authority
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: Enrollment not found or not mine
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: Enrollment is not ACTIVE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/teaching/enrollments:
+    get:
+      tags:
+      - teaching
+      operationId: searchTeachingEnrollments
+      summary: List enrollments in the courses of the calling teacher, paginated
+      description: Requires authority `ENROLLMENT_READ_TEACHING`.
+      parameters:
+      - name: courseId
+        in: query
+        required: false
+        description: Only enrollments in this course
+        schema:
+          type: integer
+          format: int64
+      - name: status
+        in: query
+        required: false
+        description: Only enrollments in this status
+        schema:
+          $ref: '#/components/schemas/EnrollmentStatus'
+      - name: page
+        in: query
+        required: false
+        description: Zero-based page index
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - name: size
+        in: query
+        required: false
+        description: Page size
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 12
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageResponseEnrollmentResponse'
+        '400':
+          description: Invalid parameters
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: Missing or invalid token
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Token without the required authority
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/teaching/enrollments/{id}/complete:
+    patch:
+      tags:
+      - teaching
+      operationId: completeTeachingEnrollment
+      summary: Mark an enrollment in one of my courses as completed
+      description: Requires authority `ENROLLMENT_COMPLETE_TEACHING`.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentResponse'
+        '401':
+          description: Missing or invalid token
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Token without the required authority
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '404':
+          description: Enrollment not found or not in a course of the calling teacher
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: Enrollment is not ACTIVE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/admin/enrollments:
+    get:
+      tags:
+      - admin-enrollments
+      operationId: searchEnrollments
+      summary: List all enrollments, paginated
+      description: Requires authority `ENROLLMENT_READ_ALL`.
+      parameters:
+      - name: status
+        in: query
+        required: false
+        description: Only enrollments in this status
+        schema:
+          $ref: '#/components/schemas/EnrollmentStatus'
+      - name: page
+        in: query
+        required: false
+        description: Zero-based page index
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - name: size
+        in: query
+        required: false
+        description: Page size
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 12
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageResponseEnrollmentResponse'
+        '400':
+          description: Invalid parameters
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: Missing or invalid token
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Token without the required authority
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          $ref: '#/components/responses/ServerError'
+components:
+  schemas:
+    ProblemDetail:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: string
+          description: Field errors, only on validation failures
+    UserResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Keycloak account id (sub)
+        email:
+          type: string
+        fullName:
+          type: string
+        roles:
+          type: array
+          items:
+            type: string
+            enum:
+            - STUDENT
+            - TEACHER
+            - ADMIN
+        authorities:
+          type: array
+          items:
+            type: string
+    TeacherRequest:
+      type: object
+      properties:
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 120
+        email:
+          type: string
+          format: email
+          maxLength: 160
+      required:
+      - fullName
+      - email
+    TeacherResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        fullName:
+          type: string
+        email:
+          type: string
+    CourseRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 2000
+        price:
+          type: number
+          minimum: 0
+        capacity:
+          type: integer
+          format: int32
+          minimum: 1
+        teacherId:
+          type: integer
+          format: int64
+      required:
+      - title
+      - price
+      - capacity
+      - teacherId
+    CourseResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        capacity:
+          type: integer
+          format: int32
+        availableSeats:
+          type: integer
+          format: int32
+          description: capacity minus ACTIVE enrollments
+        createdAt:
+          type: string
+          format: date-time
+        teacher:
+          $ref: '#/components/schemas/TeacherResponse'
+    EnrollmentStatus:
+      type: string
+      enum:
+      - ACTIVE
+      - COMPLETED
+      - CANCELLED
+    EnrollmentRequest:
+      type: object
+      properties:
+        courseId:
+          type: integer
+          format: int64
+      required:
+      - courseId
+    EnrollmentResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        status:
+          $ref: '#/components/schemas/EnrollmentStatus'
+        pricePaid:
+          type: number
+          description: Course price at enrollment time
+        createdAt:
+          type: string
+          format: date-time
+        studentEmail:
+          type: string
+        studentName:
+          type: string
+        courseId:
+          type: integer
+          format: int64
+        courseTitle:
+          type: string
+    PageResponseCourseResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/CourseResponse'
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PageResponseEnrollmentResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/EnrollmentResponse'
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token issued by Keycloak, realm online-school
+  responses:
+    ServerError:
+      description: 'Unexpected error: detail is always "Unexpected server error", never the exception message'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'

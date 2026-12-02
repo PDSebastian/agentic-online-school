@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: online-school-api
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3307/online_school}
+    username: ${DB_USERNAME:school}
+    password: ${DB_PASSWORD:school}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+
+server:
+  port: ${PORT:8090}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
