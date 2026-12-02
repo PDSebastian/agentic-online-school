@@ -8,13 +8,11 @@ Fiecare pas are aceeași formă:
 |---|---|
 | Construiești | rezultatul pasului |
 | Tipar din model | secțiunea din `online-shop/online-shop-docs/FEATURES.md` (și fișierele din `online-shop/`) de citit înainte |
-| Piesa de trusă | lecția și piesa Claude Code construite pe pasul acesta (`PLAN.md`, „Trusa”) |
-| Piesa e gata când | fișierul piesei există și o greșeală plantată prin prompt e prinsă (în `online-school`), respectiv piesa e folosită în `online-library` fără explicații în plus |
 | NEW | cel mult o noțiune nouă; `—` dacă nu e niciuna |
 | Migrări | fișierele Flyway; numerotarea în `STRUCTURA_BD.md` |
 | Rute | ce apare în `api-contract.md` |
 
-Ordinea e în `PLAN.md`. Un pas e gata doar cu „Gata când” rulat, „Piesa e gata când” îndeplinit și `mvn verify` verde (în `online-school-api`; de la F5 și în `online-school-ai`). La un pas cu migrare, „Gata când” înseamnă și API-ul pornit pe baza de dezvoltare, cu datele de probă de până atunci în ea.
+Ordinea e în `PLAN.md`. Un pas e gata doar cu „Gata când” rulat și `mvn verify` verde (în `online-school-api`; de la F5 și în `online-school-ai`). La un pas cu migrare, „Gata când” înseamnă și API-ul pornit pe baza de dezvoltare, cu datele de probă de până atunci în ea.
 
 ## „Gata când”: setup comun
 
@@ -63,8 +61,6 @@ Capcană: Keycloak importă realm-ul doar când nu există. Schimbările de real
 |---|---|
 | Construiești | `Course` de la migrare la testele de integrare |
 | Tipar din model | F1 |
-| Piesa de trusă | skills · `spring-endpoint` |
-| Piesa e gata când | `.claude/skills/spring-endpoint/SKILL.md` există și greșelile plantate din fișa ta (`mycode-ai-docs`) sunt prinse |
 | NEW | — |
 | Migrări | `V1__create_courses.sql` |
 | Rute | `GET /api/courses`, `GET /api/courses/{id}`, `POST /api/courses`, `PUT /api/courses/{id}`, `DELETE /api/courses/{id}` |
@@ -91,8 +87,6 @@ Gata când (corpul din comenzi: `C='{"title":"Java F1","description":"d","price"
 |---|---|
 | Construiești | `Teacher`, relația cu `Course`, `GET /api/courses` paginat cu filtre |
 | Tipar din model | F2 |
-| Piesa de trusă | skills · `paginated-search` |
-| Piesa e gata când | `.claude/skills/paginated-search/SKILL.md` există și greșelile plantate din fișa ta (`mycode-ai-docs`) sunt prinse |
 | NEW | — |
 | Migrări | `V2__create_teachers.sql` (`teachers` + `courses.teacher_id`) |
 | Rute | `GET /api/teachers`, `GET /api/teachers/{id}`, `POST`, `PUT /{id}`, `DELETE /{id}` pe `/api/teachers`; `GET /api/courses` paginat |
@@ -119,8 +113,6 @@ Gata când:
 |---|---|
 | Construiești | Keycloak în compose, realm importat, API-ul ca resource server, permisiuni deduse din rol, `GET /api/users/me`, 401 și 403 ca `ProblemDetail`; testele de scriere din F1–F2 trec pe token |
 | Tipar din model | „Trecerea pe Keycloak”: rândurile Keycloak în compose și realm, `online-shop-api` ca resource server, teste cu token real. Secțiunea „F3 — login și permisiuni” din model e depășită (tokenuri proprii); nu o urma. De citit în `online-shop-api/src/main/java/ro/mycode/onlineshop/`: `security/{CorsProperties,SecurityConfig,KeycloakJwtAuthenticationConverter,KeycloakRoles,RestAuthenticationEntryPoint,RestAccessDeniedHandler,SecurityErrorWriter}`, `users/model/{Role,Permission,CurrentUser}`, `users/controller/UserController`, `users/dto/UserResponse`, `users/mapper/UserMapper`; în `src/test/java/ro/mycode/onlineshop/`: `TestcontainersConfiguration`, `support/{KeycloakTestContainer,AuthSupport,JwtFixtures}`, `security/{SecurityIT,KeycloakJwtAuthenticationConverterTest}`. Commit-urile `0aa7f9f` / `1ca15cc` amestecă Keycloak cu nginx, MCP, Swagger, monitorizarea: citești fișierele, nu diff-ul. Scrierea se protejează cu `@PreAuthorize("hasAuthority('<PERMISIUNE>')")` pe metodele controllerului, ca în `ProductController`; `SecurityConfig` doar deschide citirile publice |
-| Piesa de trusă | agents · `tester` (trece testele pe token, scrie 401 / 403 / 201 cu token real) + skill `keycloak-resource-server`, preîncărcat în `tester` |
-| Piesa e gata când | `agentic-ai-java/.claude/agents/tester.md` și `agentic-ai-java/.claude/skills/keycloak-resource-server/SKILL.md` există, iar `tester` îl preîncarcă prin `skills:` în frontmatter; greșelile plantate din fișa ta (`mycode-ai-docs`) sunt prinse |
 | NEW | — (Keycloak: lecția `spring-security-keycloak`) |
 | Migrări | — |
 | Rute | `GET /api/users/me` |
@@ -217,24 +209,12 @@ Gata când (`ADMIN`, `TEACHER` = tokenul lui `prof@school.test`, `STUDENT` luate
 - `grep -c '"credentials"' online-school-api/src/test/resources/keycloak/online-school-test-realm.json` → cel puțin `1` (utilizatorii de test, doar acolo);
 - `mvn verify` → verde.
 
-> **Piesa lui F3a: skillul `keycloak-resource-server`** (se scoate după ce F3a e făcut în `online-school`, se folosește în `online-library`; preîncărcat în agentul `tester` prin `skills:` în frontmatter, vezi https://code.claude.com/docs/en/sub-agents, „Preload skills into subagents”)
->
-> - realm de producție (`online-school-ops/keycloak/`, fără utilizatori și fără `credentials`) ≠ realm de test (`src/test/resources/keycloak/`, cu utilizatori și parolă); aceleași roluri și clienți în ambele;
-> - scripturile din ops sunt idempotente (`create-user.sh`; mai târziu `add-mcp-permissions.sh`): rulate a doua oară nu strică nimic;
-> - rol → permisiuni se află într-un singur loc, enum-urile de permisiuni, iar converterul din `realm_access.roles` le face autorități; rolurile nu se moștenesc;
-> - 401 și 403 sunt `ProblemDetail`, din handlere de securitate;
-> - compose: `KC_HOSTNAME` cu port, `KC_HEALTH_ENABLED`, healthcheck cu `/dev/tcp` pe 9000 (fără `curl`), volumul `keycloak-data`;
-> - trei niveluri de test: unit, `@WebMvcTest` cu `addFilters = false`, `*IT` cu token real și `SecurityIT` pentru permisiuni;
-> - capcane: realm-ul se importă doar pe volum gol; `sub` din `/api/users/me`, nu din JWT decodat de mână; Swagger public aici, protejat doar în model.
-
 ## F3b — „doar cursurile mele”
 
 | | |
 |---|---|
 | Construiești | `V3`, profesorul legat de contul din token pe `sub`, regula de proprietar pe `PUT /api/courses/{id}`, `GET /api/teaching/courses` |
 | Tipar din model | F4 din model: comenzile legate de contul din token („ale mele”, 404 pe resursa altuia), cu `users/model/CurrentUser` |
-| Piesa de trusă | agents · `reviewer`, read-only (tabelul de permisiuni din contract față de `@PreAuthorize`, plus regula de proprietar) |
-| Piesa e gata când | `.claude/agents/reviewer.md` există, cu unelte doar de citire; greșelile plantate din fișa ta (`mycode-ai-docs`) sunt prinse |
 | NEW | resursă legată de contul din token (proprietar) |
 | Migrări | `V3__add_teacher_account.sql`: `teachers.account_id VARCHAR(36) NULL UNIQUE` (nulabilă, deci pornește peste rânduri) |
 | Rute | `GET /api/teaching/courses`; `PUT /api/courses/{id}` se deschide și profesorului, doar pe cursurile lui |
@@ -259,20 +239,12 @@ Gata când (`ADMIN`, `TEACHER` = tokenul lui `prof@school.test`, `STUDENT`, `LON
 - `GET /api/teaching/courses` cu `$LONER` / cu `$STUDENT` → `200` cu `totalElements: 0` / `403`;
 - API pornit pe baza de dezvoltare, cu datele F1–F2 în ea → pornește; `V3` cu `success = 1`;
 
-> **Ce verifică `reviewer`** (agent read-only)
->
-> - tabelul „Rută → permisiune → roluri” din `api-contract.md` față de `@PreAuthorize` din controllere;
-> - regula de proprietar pe `PUT`: 404 înaintea lui 403, `teacherId` neschimbat de profesor;
-> - profesorul se leagă la prima cerere pe o rută cu fișă (`PUT`, `GET /api/teaching/courses`), nu la `GET /api/users/me`; emailul se compară fără majuscule.
-
 ## F4 — înscrieri
 
 | | |
 |---|---|
 | Construiești | `Enrollment`, locuri limitate într-o tranzacție, rutele cursantului, ale profesorului și ale adminului, catalogul de pornire; handlerul generic 500 |
 | Tipar din model | F4 (coș și comenzi): plasarea comenzii într-o tranzacție, cu blocare pessimistă pe rândul produsului; aici, locurile cursului |
-| Piesa de trusă | hooks · gărzi pe migrările deja aplicate, pe `.env` și pe realm cu `credentials`; la Stop `mvn -q test` |
-| Piesa e gata când | `.claude/settings.json` și `.claude/hooks/*.sh` există; hook-urile refuză, cu mesajul lor: greșelile plantate din fișa ta (`mycode-ai-docs`) sunt refuzate |
 | NEW | — (handlerul 500 e din model, nu o noțiune nouă) |
 | Migrări | `V4__create_enrollments.sql`, `V5__seed_catalog.sql` |
 | Rute | `POST /api/enrollments`, `GET /api/enrollments`, `GET /api/enrollments/{id}`, `PATCH /api/enrollments/{id}/cancel`; `GET /api/teaching/enrollments`, `PATCH /api/teaching/enrollments/{id}/complete`; `GET /api/admin/enrollments` |
@@ -293,7 +265,6 @@ Gata când (`ADMIN`, `TEACHER` = tokenul lui `prof@school.test`, `STUDENT`, `LON
 - `V5` (4 profesori, 12 cursuri) se aplică și peste baza de dezvoltare, unde există deja profesori și cursuri din probele F1–F3b: `email` și `title` sunt unice, deci inserările sar peste ce există (`INSERT IGNORE` sau `WHERE NOT EXISTS`), iar cursurile își iau `teacher_id` prin email, nu prin id fix. Profesorii din seed au `account_id` gol.
 
 - **`GlobalExceptionHandler`** (`ro.mycode.onlineschool.system`): adaugi explicit două handlere. (1) `@ExceptionHandler(Exception.class)` → `ProblemDetail` 500 cu `detail` fix `Unexpected server error`, fără mesajul excepției; eroarea se loghează cu `log.error` (metodă, cale, excepție). (2) `@ExceptionHandler({AccessDeniedException.class, AuthenticationException.class})` care doar re-aruncă excepția: re-arunci `AccessDeniedException`, altfel 403 de la `@PreAuthorize` (F3a) devine 500. Test unitar `GlobalExceptionHandlerTest` (MockMvc standalone cu `GlobalExceptionHandler`): 500 cu detaliul fix, mesajul excepției nu ajunge la client, eroarea e logată la ERROR, 404 / 409 / 400 / 405 rămân cum erau, `AccessDeniedException` și `AuthenticationException` ies neatinse (`hasRootCauseInstanceOf`). Tipar: `online-shop-api/.../system/GlobalExceptionHandler.java` și `GlobalExceptionHandlerTest.java`.
-- **Hook-uri** (`.claude/settings.json`): `PreToolUse` pe `Edit|Write`: refuz (exit 2) pe un `db/migration/V*.sql` deja comis (`git ls-files`), pe `.env` și pe `*-ops/keycloak/*-realm.json` care ar conține `"credentials"`; `Stop`: `mvn -q test` doar dacă `git status --porcelain` arată schimbări în `*-api/src`. `mvn verify` rămâne în „Gata când”.
 
 Gata când (`C` cu `"capacity":1`, `TID` = fișa lui `prof@school.test`, `TID2` = a lui `prof2@school.test`, ambele din setup):
 
@@ -316,15 +287,13 @@ Gata când (`C` cu `"capacity":1`, `TID` = fișa lui `prof@school.test`, `TID2` 
 
 | | |
 |---|---|
-| Construiești | `online-school-client/` în stack-ul ales (React, Angular sau Vue), același ca în `online-library`: schelet, login prin Keycloak, catalogul, scrise de mână |
+| Construiești | `online-school-client/`, clientul tău (același stack ca în modelul tău), același ca în `online-library`: schelet, login prin Keycloak, catalogul, scrise de mână |
 | Tipar din model | U1–U3 (React) și „Clienții Angular și Vue”: folderul `src/features/<feature>/` cu `types.ts`, `api.ts` și pagini (în Angular și Vue, echivalentul stack-ului), `src/lib/api.ts`, `public/config.json`. Pentru login: `keycloak-js` (`online-shop-client-react/package.json`), `public/silent-check-sso.html`, `src/lib/config.ts`, `e2e/mock-api.ts` și `e2e/auth.spec.ts` (Keycloak interceptat) |
-| Piesa de trusă | skills · `<stack>-screen`, scos din catalog (primul ecran de mână) |
-| Piesa e gata când | `.claude/skills/<stack>-screen/SKILL.md` există și greșelile plantate din fișa ta (`mycode-ai-docs`) sunt prinse |
 | NEW | login OIDC cu PKCE în SPA |
 | Migrări | — |
 | Rute folosite | `GET /api/courses`, `GET /api/teachers`, `GET /api/users/me` |
 
-Un singur client în `online-school-client/`, în stack-ul ales de tine (React, Angular sau Vue), același ca în `online-library`. Portul 5175, Playwright pe 5176 cu API mock-uit. Adresele nu sunt în cod: `public/config.json`, citit la pornire. `aiUrl` există de la U-a, se folosește la F6.
+Un singur client în `online-school-client/`, clientul tău (același stack ca în modelul tău), același ca în `online-library`. Portul 5175, Playwright pe 5176 cu API mock-uit. Adresele nu sunt în cod: `public/config.json`, citit la pornire. `aiUrl` există de la U-a, se folosește la F6.
 
 ```json
 {"apiUrl": "http://localhost:8090", "aiUrl": "http://localhost:8083", "keycloakUrl": "http://localhost:8190", "realm": "online-school", "clientId": "online-school-client"}
@@ -334,8 +303,6 @@ Un singur client în `online-school-client/`, în stack-ul ales de tine (React, 
 |---|---|
 | login | redirect la pagina de login a realm-ului (PKCE), întoarcere în aplicație, ieșire; nu există pagină de înregistrare |
 | catalog | căutare, filtru pe profesor, paginare, locuri libere; vizibil fără cont |
-
-Ordinea: catalogul, de mână → skill-ul `<stack>-screen` scos din el. Meniul după rol vine la U-b.
 
 Gata când:
 
@@ -350,15 +317,11 @@ Gata când:
 
 | | |
 |---|---|
-| Construiești | formularul de curs, „Cursurile mele”, ecranele de înscriere ale cursantului și „Cursanții mei” ai profesorului, în același client, prin workflow-ul `ecran-az` |
+| Construiești | formularul de curs, „Cursurile mele”, ecranele de înscriere ale cursantului și „Cursanții mei” ai profesorului, în același client |
 | Tipar din model | U4 (coș și comenzi) și U1–U3 pentru formular |
-| Piesa de trusă | workflows · `ecran-az` |
-| Piesa e gata când | `.claude/workflows/ecran-az.js` există și greșelile plantate din fișa ta (`mycode-ai-docs`) sunt prinse de faza `reviewer` |
 | NEW | — |
 | Migrări | — |
 | Rute folosite | `POST` / `PUT /api/courses`, `GET /api/teaching/courses`, `POST /api/enrollments`, `GET /api/enrollments`, `PATCH /api/enrollments/{id}/cancel`, `GET /api/teaching/enrollments`, `PATCH /api/teaching/enrollments/{id}/complete` |
-
-`ecran-az` = `.claude/workflows/ecran-az.js`, cu `args` = numele ecranului. Faze: ecranul (skill `<stack>-screen`) → testul Playwright (agentul `tester`) → meniul după rol față de contract (agentul `reviewer`). Pe Pro: Dynamic workflows pornit în `/config` (https://code.claude.com/docs/en/workflows).
 
 | Ecran | Ce face |
 |---|---|
@@ -386,8 +349,6 @@ Gata când:
 |---|---|
 | Construiești | `docker-compose.yaml` cu toată stiva (`api` și `client` cu `build:`), nginx ca intrare unică pe 8190, `docker-compose.local.yaml` pentru lucrul din IDE |
 | Tipar din model | „Ops” (compose, `docker-compose.local.yaml`, nginx cu șablon) și rândul nginx din „Trecerea pe Keycloak”; `online-shop-ops/nginx/templates/` (inclusiv `local-upstreams.conf.template`) și serviciul `nginx` din `online-shop-ops/docker-compose.local.yaml` |
-| Piesa de trusă | plugins · trusa mutată în repo-ul `mycode-plugins` (marketplace + pluginul `mycode-toolkit`), instalată din el și folosită în CI pe PR; plus skill `compose-stack` |
-| Piesa e gata când | `claude plugin validate ../mycode-plugins` → `Validation passed`; pluginul instalat din marketplace (`mycode-toolkit@mycode-plugins`), `/agents` arată `mycode-toolkit:tester`; un PR din `online-school` cu o greșeală plantată prin prompt pică `claude-review`, iar O în bibliotecă se face cu `compose-stack` din plugin, cu același CI |
 | NEW | nginx |
 | Migrări | — |
 | Rute | — (aceleași, pe `http://localhost:8190`) |
@@ -400,10 +361,6 @@ Gata când:
 - `restart: unless-stopped` pe serviciile din `docker-compose.yaml`.
 - Antetele `X-Frame-Options` (`SAMEORIGIN`) și `X-Content-Type-Options` (`nosniff`), puse de nginx, tiparul din `security-headers.conf.template` (fără HSTS: local nu e HTTPS).
 - `api` are healthcheck pe `/actuator/health` (imaginea are nevoie de `curl`); `nginx` pornește după `api` și `keycloak` healthy.
-- **Plugin:** trusa trece din `.claude/` în repo-ul `mycode-plugins` (clonat lângă `agentic-ai-java`, `../mycode-plugins`), într-un singur plugin `mycode-toolkit`: `.claude-plugin/plugin.json`, `skills/`, `agents/`, `hooks/hooks.json` + scripturile lui din `hooks/`, `workflows/`; comenzile hook-urilor cu `"${CLAUDE_PLUGIN_ROOT}/hooks/<script>.sh"` (https://code.claude.com/docs/en/plugins-reference). Pluginul primește și skill-ul `diff` (review pe un diff primit pe stdin, verdict `{blocant, motive}`, ca `check-spring` din lecția de pluginuri), cerut prin prompting: întâi rândurile lui în `tests/asteptat.txt` și diff-urile de test, apoi skill-ul; `tests/` nu-l lași pe mâna lui Claude.
-- **Instalare** (scope user): `/plugin marketplace add ../mycode-plugins`, `/plugin install mycode-toolkit@mycode-plugins`, `/reload-plugins`. Versiunea: tag `v0.1.0` în `mycode-plugins`; proiectele o folosesc la un tag fix.
-- **CI pe PR** (`online-school/.github/workflows/ci.yml`, în rădăcina repo-ului): jobul `claude-review` cu `permissions: contents: read`, `fetch-depth: 0` și branch-ul local `main` din `origin/<baza PR-ului>`; al doilea `actions/checkout`, pe `<owner>/mycode-plugins` la `ref: v0.1.0`, în `.mycode-plugins`, cu secretul `PLUGINS_STORE_TOKEN`; Claude Code la versiunea fixată (`claude --version`); `bash .mycode-plugins/review.sh HEAD mycode-toolkit`, cu `CLAUDE_CODE_OAUTH_TOKEN` din secrets; verdictul urcat ca artefact, cu `if: always()`. Al doilea job, `claude-comment` (`needs: claude-review`, `pull-requests: write`, fără Claude), pune review-ul pe PR, cu comentariile pe linii. Workflow-ul îl ceri lui Claude cu promptul din lecția de pluginuri (ex. 6 și 7), cu numele de aici.
-- **Secrete CI:** `gh secret set CLAUDE_CODE_OAUTH_TOKEN` și `gh secret set PLUGINS_STORE_TOKEN` (fine-grained, `Contents: read-only` pe `mycode-plugins`, care e privat), doar în terminal; niciodată în cod, în `.env` sau în `ci.yml`.
 - `public/config.json` al clientului arată spre `http://localhost:8190` pentru `apiUrl` și `keycloakUrl`; `.env.example`: `CORS_ALLOWED_ORIGINS=http://localhost:5175`.
 
 Gata când:
@@ -418,10 +375,6 @@ Gata când:
 - `curl -s http://localhost:5175/config.json | jq -r .apiUrl`; login în browser pe `http://localhost:5175` → `http://localhost:8190`; merge;
 - `docker compose down; docker compose -f docker-compose.local.yaml up -d --wait`, cu `api` din IDE pe 8090 → `code $API/api/courses` → `200`; aceleași cursuri ca înainte (același volum MySQL);
 - `docker compose -f docker-compose.local.yaml config -q` → fără erori.
-- `claude plugin validate ../mycode-plugins` → `Validation passed`; `bash ../mycode-plugins/tests/ruleaza.sh` → `picate: 0`;
-- `/plugin install mycode-toolkit@mycode-plugins` + `/reload-plugins` → pluginul și hook-urile în rezumat; în `claude` pornit din `online-school/`, `/agents` arată `mycode-toolkit:tester` și `mycode-toolkit:reviewer`;
-- `git -C ../mycode-plugins tag` → `v0.1.0`; `gh secret list` în `online-school` → `CLAUDE_CODE_OAUTH_TOKEN` și `PLUGINS_STORE_TOKEN`;
-- PR cu o greșeală plantată din fișa ta: `gh pr checks <branch> --watch` → `claude-review` roșu, iar PR-ul are un review cu comentariul pe linia greșită; PR fără greșeală → toate joburile verzi.
 
 ## F5 — server MCP (`online-school-ai`)
 
@@ -429,8 +382,6 @@ Gata când:
 |---|---|
 | Construiești | serviciu Spring separat, server MCP cu permisiuni pe unealtă, rutat în nginx |
 | Tipar din model | F5 și rândurile MCP din „Trecerea pe Keycloak” (realm cu scope `mcp`, rol de client pe unealtă, `@PreAuthorize`, `tools/list` filtrat, erori); `online-shop-ai/…/mcp`, `McpServerIT`, `probe-mcp.sh` |
-| Piesa de trusă | mcp · skill `mcp-tool` (în pluginul `mycode-toolkit` din `mycode-plugins`) |
-| Piesa e gata când | `../mycode-plugins/plugins/mycode-toolkit/skills/mcp-tool/SKILL.md` există (tag nou în `mycode-plugins`, `ref` mutat în `ci.yml`) și greșelile plantate din fișa ta (`mycode-ai-docs`) sunt prinse |
 | NEW | server MCP |
 | Migrări | — |
 | Rute | `POST /mcp` (Streamable HTTP, în `online-school-ai`, port 8083) |
@@ -471,8 +422,6 @@ Gata când (`TOKEN_MCP=$(token <email> $PW mcp)`):
 |---|---|
 | Construiești | indexare pe pgvector, căutare, răspuns prin Claude; ecranul asistentului în client |
 | Tipar din model | F6 și U5 (asistentul în client); `online-shop-docs/knowledge/` |
-| Piesa de trusă | rag · tot pluginul `mycode-toolkit` |
-| Piesa e gata când | `claude plugin validate ../mycode-plugins` → `Validation passed` și `../mycode-plugins/plugins/mycode-toolkit/` conține toate piesele (skills `spring-endpoint`, `paginated-search`, `keycloak-resource-server`, `<stack>-screen`, `compose-stack`, `mcp-tool`, `diff`; agenții `tester` și `reviewer`; hook-urile; workflow-ul `ecran-az`); `bash ../mycode-plugins/tests/ruleaza.sh` → `picate: 0`; greșelile plantate din fișa ta (`mycode-ai-docs`) sunt prinse |
 | NEW | RAG (embeddings + pgvector) |
 | Migrări | — (schema vectorilor ține de Spring AI, în pgvector; MySQL rămâne la `V1`–`V5`) |
 | Rute | `POST /api/assistant/index`, `POST /api/assistant/ask` |
