@@ -386,8 +386,8 @@ Gata când:
 |---|---|
 | Construiești | `docker-compose.yaml` cu toată stiva (`api` și `client` cu `build:`), nginx ca intrare unică pe 8190, `docker-compose.local.yaml` pentru lucrul din IDE |
 | Tipar din model | „Ops” (compose, `docker-compose.local.yaml`, nginx cu șablon) și rândul nginx din „Trecerea pe Keycloak”; `online-shop-ops/nginx/templates/` (inclusiv `local-upstreams.conf.template`) și serviciul `nginx` din `online-shop-ops/docker-compose.local.yaml` |
-| Piesa de trusă | plugins · trusa împachetată ca plugin + skill `compose-stack` |
-| Piesa e gata când | `claude plugin validate trusa` → `Validation passed`; din `online-library/`, `claude --plugin-dir ../trusa`, `/agents` arată `trusa:tester`, iar O în bibliotecă se face cu `compose-stack` din plugin |
+| Piesa de trusă | plugins · trusa mutată în repo-ul `mycode-plugins` (marketplace + pluginul `mycode-toolkit`), instalată din el și folosită în CI pe PR; plus skill `compose-stack` |
+| Piesa e gata când | `claude plugin validate ../mycode-plugins` → `Validation passed`; pluginul instalat din marketplace (`mycode-toolkit@mycode-plugins`), `/agents` arată `mycode-toolkit:tester`; un PR din `online-school` cu o greșeală plantată prin prompt pică `claude-review`, iar O în bibliotecă se face cu `compose-stack` din plugin, cu același CI |
 | NEW | nginx |
 | Migrări | — |
 | Rute | — (aceleași, pe `http://localhost:8190`) |
@@ -400,7 +400,10 @@ Gata când:
 - `restart: unless-stopped` pe serviciile din `docker-compose.yaml`.
 - Antetele `X-Frame-Options` (`SAMEORIGIN`) și `X-Content-Type-Options` (`nosniff`), puse de nginx, tiparul din `security-headers.conf.template` (fără HSTS: local nu e HTTPS).
 - `api` are healthcheck pe `/actuator/health` (imaginea are nevoie de `curl`); `nginx` pornește după `api` și `keycloak` healthy.
-- **Plugin:** trusa trece din `.claude/` în `agentic-ai-java/trusa/`: `.claude-plugin/plugin.json`, `skills/`, `agents/`, `hooks/hooks.json` + `scripts/`, `workflows/`; comenzile hook-urilor cu `"${CLAUDE_PLUGIN_ROOT}"/scripts/…` (https://code.claude.com/docs/en/plugins-reference).
+- **Plugin:** trusa trece din `.claude/` în repo-ul `mycode-plugins` (clonat lângă `agentic-ai-java`, `../mycode-plugins`), într-un singur plugin `mycode-toolkit`: `.claude-plugin/plugin.json`, `skills/`, `agents/`, `hooks/hooks.json` + scripturile lui din `hooks/`, `workflows/`; comenzile hook-urilor cu `"${CLAUDE_PLUGIN_ROOT}/hooks/<script>.sh"` (https://code.claude.com/docs/en/plugins-reference). Pluginul primește și skill-ul `diff` (review pe un diff primit pe stdin, verdict `{blocant, motive}`, ca `check-spring` din lecția de pluginuri), cerut prin prompting: întâi rândurile lui în `tests/asteptat.txt` și diff-urile de test, apoi skill-ul; `tests/` nu-l lași pe mâna lui Claude.
+- **Instalare** (scope user): `/plugin marketplace add ../mycode-plugins`, `/plugin install mycode-toolkit@mycode-plugins`, `/reload-plugins`. Versiunea: tag `v0.1.0` în `mycode-plugins`; proiectele o folosesc la un tag fix.
+- **CI pe PR** (`online-school/.github/workflows/ci.yml`, în rădăcina repo-ului): jobul `claude-review` cu `permissions: contents: read`, `fetch-depth: 0` și branch-ul local `main` din `origin/<baza PR-ului>`; al doilea `actions/checkout`, pe `<owner>/mycode-plugins` la `ref: v0.1.0`, în `.mycode-plugins`, cu secretul `PLUGINS_STORE_TOKEN`; Claude Code la versiunea fixată (`claude --version`); `bash .mycode-plugins/review.sh HEAD mycode-toolkit`, cu `CLAUDE_CODE_OAUTH_TOKEN` din secrets; verdictul urcat ca artefact, cu `if: always()`. Al doilea job, `claude-comment` (`needs: claude-review`, `pull-requests: write`, fără Claude), pune review-ul pe PR, cu comentariile pe linii. Workflow-ul îl ceri lui Claude cu promptul din lecția de pluginuri (ex. 6 și 7), cu numele de aici.
+- **Secrete CI:** `gh secret set CLAUDE_CODE_OAUTH_TOKEN` și `gh secret set PLUGINS_STORE_TOKEN` (fine-grained, `Contents: read-only` pe `mycode-plugins`, care e privat), doar în terminal; niciodată în cod, în `.env` sau în `ci.yml`.
 - `public/config.json` al clientului arată spre `http://localhost:8190` pentru `apiUrl` și `keycloakUrl`; `.env.example`: `CORS_ALLOWED_ORIGINS=http://localhost:5175`.
 
 Gata când:
@@ -415,6 +418,10 @@ Gata când:
 - `curl -s http://localhost:5175/config.json | jq -r .apiUrl`; login în browser pe `http://localhost:5175` → `http://localhost:8190`; merge;
 - `docker compose down; docker compose -f docker-compose.local.yaml up -d --wait`, cu `api` din IDE pe 8090 → `code $API/api/courses` → `200`; aceleași cursuri ca înainte (același volum MySQL);
 - `docker compose -f docker-compose.local.yaml config -q` → fără erori.
+- `claude plugin validate ../mycode-plugins` → `Validation passed`; `bash ../mycode-plugins/tests/ruleaza.sh` → `picate: 0`;
+- `/plugin install mycode-toolkit@mycode-plugins` + `/reload-plugins` → pluginul și hook-urile în rezumat; în `claude` pornit din `online-school/`, `/agents` arată `mycode-toolkit:tester` și `mycode-toolkit:reviewer`;
+- `git -C ../mycode-plugins tag` → `v0.1.0`; `gh secret list` în `online-school` → `CLAUDE_CODE_OAUTH_TOKEN` și `PLUGINS_STORE_TOKEN`;
+- PR cu o greșeală plantată prin prompt (de exemplu `@Autowired` pe un câmp): `gh pr checks <branch> --watch` → `claude-review` roșu, iar PR-ul are un review cu comentariul pe linia greșită; PR fără greșeală → toate joburile verzi.
 
 ## F5 — server MCP (`online-school-ai`)
 
@@ -422,8 +429,8 @@ Gata când:
 |---|---|
 | Construiești | serviciu Spring separat, server MCP cu permisiuni pe unealtă, rutat în nginx |
 | Tipar din model | F5 și rândurile MCP din „Trecerea pe Keycloak” (realm cu scope `mcp`, rol de client pe unealtă, `@PreAuthorize`, `tools/list` filtrat, erori); `online-shop-ai/…/mcp`, `McpServerIT`, `probe-mcp.sh` |
-| Piesa de trusă | mcp · skill `mcp-tool` (în `trusa/`) |
-| Piesa e gata când | `trusa/skills/mcp-tool/SKILL.md` există și o unealtă plantată prin prompt, fără `@PreAuthorize` sau fără rol de client, e prinsă |
+| Piesa de trusă | mcp · skill `mcp-tool` (în pluginul `mycode-toolkit` din `mycode-plugins`) |
+| Piesa e gata când | `../mycode-plugins/plugins/mycode-toolkit/skills/mcp-tool/SKILL.md` există (tag nou în `mycode-plugins`, `ref` mutat în `ci.yml`) și o unealtă plantată prin prompt, fără `@PreAuthorize` sau fără rol de client, e prinsă |
 | NEW | server MCP |
 | Migrări | — |
 | Rute | `POST /mcp` (Streamable HTTP, în `online-school-ai`, port 8083) |
@@ -464,8 +471,8 @@ Gata când (`TOKEN_MCP=$(token <email> $PW mcp)`):
 |---|---|
 | Construiești | indexare pe pgvector, căutare, răspuns prin Claude; ecranul asistentului în client |
 | Tipar din model | F6 și U5 (asistentul în client); `online-shop-docs/knowledge/` |
-| Piesa de trusă | rag · trusa întreagă |
-| Piesa e gata când | `claude plugin validate trusa` → `Validation passed` și `trusa/` conține toate piesele (skills `spring-endpoint`, `paginated-search`, `keycloak-resource-server`, `<stack>-screen`, `compose-stack`, `mcp-tool`; agenții `tester` și `reviewer`; hook-urile; workflow-ul `ecran-az`); o greșeală plantată prin prompt (un răspuns RAG fără surse, sau un apel la model fără pasaje relevante) e prinsă |
+| Piesa de trusă | rag · tot pluginul `mycode-toolkit` |
+| Piesa e gata când | `claude plugin validate ../mycode-plugins` → `Validation passed` și `../mycode-plugins/plugins/mycode-toolkit/` conține toate piesele (skills `spring-endpoint`, `paginated-search`, `keycloak-resource-server`, `<stack>-screen`, `compose-stack`, `mcp-tool`, `diff`; agenții `tester` și `reviewer`; hook-urile; workflow-ul `ecran-az`); `bash ../mycode-plugins/tests/ruleaza.sh` → `picate: 0`; o greșeală plantată prin prompt (un răspuns RAG fără surse, sau un apel la model fără pasaje relevante) e prinsă |
 | NEW | RAG (embeddings + pgvector) |
 | Migrări | — (schema vectorilor ține de Spring AI, în pgvector; MySQL rămâne la `V1`–`V5`) |
 | Rute | `POST /api/assistant/index`, `POST /api/assistant/ask` |

@@ -36,7 +36,9 @@ Evoluția compose-ului:
 
 ## Trusa
 
-Piesele se construiesc în `agentic-ai-java/.claude/`, în părintele celor două repo-uri (le scoți tu, la F1 și F2: `skills/spring-endpoint` și `skills/paginated-search`), nu în `online-school/` sau `online-library/`:
+Trusa stă în repo-ul `mycode-toolkit` (config Claude), clonat pe disc ca folderul de lucru `agentic-ai-java`: `CLAUDE.md`, `.claude/`, `docs/`, iar `online-shop` / `online-school` / `online-library` clonate înăuntru. Numele sunt aceleași la toți elevii. Pluginurile stau în alt repo, `mycode-plugins`, clonat lângă `agentic-ai-java`.
+
+Până la O piesele se construiesc în `agentic-ai-java/.claude/`, în părintele celor două repo-uri (le scoți tu, la F1 și F2: `skills/spring-endpoint` și `skills/paginated-search`), nu în `online-school/` sau `online-library/`:
 
 | Piesă | Unde stă |
 |---|---|
@@ -44,9 +46,11 @@ Piesele se construiesc în `agentic-ai-java/.claude/`, în părintele celor dou�
 | agenți | `agentic-ai-java/.claude/agents/<nume>.md` |
 | hooks | `agentic-ai-java/.claude/settings.json` + `.claude/hooks/*.sh` |
 | workflows | `agentic-ai-java/.claude/workflows/<nume>.js` |
-| plugin (de la O) | `agentic-ai-java/trusa/`: toată trusa mutată din `.claude/` |
+| plugin (de la O) | repo-ul separat `mycode-plugins`, clonat lângă `agentic-ai-java` (`../mycode-plugins`): marketplace + pluginul `mycode-toolkit`, cu toată trusa mutată din `.claude/` |
 
 Frontmatter: agent = `name`, `description`, `tools`, `model`, `skills`; skill = `name`, `description` (`templates/` lângă `SKILL.md` e opțional).
+
+`mycode-plugins` are forma magazinului din lecția de pluginuri (`claude-ai/plugins`, `plugins-store`): `.claude-plugin/marketplace.json`, `plugins/mycode-toolkit/` (`.claude-plugin/plugin.json`, `skills/`, `agents/`, `hooks/`, `workflows/`), `review.sh`, `verdict.schema.json`, `tests/`. Marketplace-ul are numele repo-ului. Pluginul se instalează din el și rulează în CI-ul proiectelor, pe PR; lecția de pluginuri se parcurge înainte de O.
 
 Fiecare pas are în `FEATURES.md` rândul „Piesa e gata când”: fișierul piesei există și o greșeală plantată prin prompt e prinsă, respectiv piesa e folosită în `online-library` fără explicații în plus. Casetele „Ce reții” din pași devin conținutul piesei.
 
@@ -65,9 +69,9 @@ Cerut înainte de U-a: lecția de client în stack-ul ales (componente, rutare, 
 | F4 | înscrieri: locuri, tranzacție, 409, `/api/teaching/*`, `/api/admin/*`, migrările `V4` și `V5`; handlerul generic 500 | F4 | — (+ handlerul 500) | hooks · gărzi pe migrări, `.env` și realm, la Stop `mvn -q test` |
 | U-a | clientul: schelet, login, catalog (de mână) | U1–U3, „Clienții Angular și Vue” | login OIDC cu PKCE în SPA | skills · `<stack>-screen`, scos din catalog |
 | U-b | clientul: formularul de curs, „Cursurile mele”, înscrierile, „Cursanții mei” | idem + U4 | — | workflows · `ecran-az` (skill → `tester` → `reviewer`) |
-| O | stiva în compose: `api` și `client` cu `build:`, nginx ca intrare unică pe 8190; compose-ul vechi devine `docker-compose.local.yaml` | „Ops” + rândul nginx din „Trecerea pe Keycloak” | nginx | plugins · `trusa/` + skill `compose-stack` |
+| O | stiva în compose: `api` și `client` cu `build:`, nginx ca intrare unică pe 8190; compose-ul vechi devine `docker-compose.local.yaml` | „Ops” + rândul nginx din „Trecerea pe Keycloak” | nginx | plugins · `mycode-plugins` (`mycode-toolkit`) + skill `compose-stack`, CI pe PR |
 | F5 | `online-school-ai`: server MCP, token cu scope `mcp`, un rol de client pe unealtă (inclusiv una a profesorului), `/mcp` în nginx | F5 + „MCP cu permisiuni” (în „Trecerea pe Keycloak”) | server MCP | mcp · skill `mcp-tool` |
-| F6 | RAG pe cursuri + `knowledge/`, ecranul asistentului în client, pgvector în ambele compose-uri | F6 + U5 | RAG (embeddings + pgvector) | rag · trusa întreagă |
+| F6 | RAG pe cursuri + `knowledge/`, ecranul asistentului în client, pgvector în ambele compose-uri | F6 + U5 | RAG (embeddings + pgvector) | rag · tot `mycode-toolkit` |
 
 Cel mult o noțiune NEW pe pas. U-a vine după F4 ca să existe permisiunile și cursurile cu locuri; O vine după U-b ca să existe un client de pus în compose.
 
