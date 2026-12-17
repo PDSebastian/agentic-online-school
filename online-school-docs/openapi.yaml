@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: Online School API
-  description: 'Courses, teachers and enrollments. Accounts live in Keycloak (realm online-school): there are no login or
-    registration routes.'
+  description: 'Courses, teachers and enrollments. Accounts live in the API (table users): register, login with a JWT signed
+    by the API, permissions derived from the role.'
   version: 1.0.0
 servers:
 - url: http://localhost:8090
@@ -12,6 +12,7 @@ servers:
 security:
 - bearerAuth: []
 tags:
+- name: auth
 - name: users
 - name: teachers
 - name: courses
@@ -19,6 +20,74 @@ tags:
 - name: teaching
 - name: admin-enrollments
 paths:
+  /api/auth/register:
+    post:
+      tags:
+      - auth
+      operationId: register
+      summary: Create an account
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          description: Invalid body
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: Email already registered
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/auth/login:
+    post:
+      tags:
+      - auth
+      operationId: login
+      summary: Log in and get an access token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          description: Invalid body
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '401':
+          description: Wrong email or password (same detail for both)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '500':
+          $ref: '#/components/responses/ServerError'
   /api/users/me:
     get:
       tags:
@@ -964,12 +1033,58 @@ components:
           additionalProperties:
             type: string
           description: Field errors, only on validation failures
+    RegisterRequest:
+      type: object
+      required:
+      - email
+      - password
+      - fullName
+      - role
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 120
+        role:
+          type: string
+          enum:
+          - STUDENT
+          - TEACHER
+          description: Role chosen at registration; ADMIN is rejected with 400
+    LoginRequest:
+      type: object
+      required:
+      - email
+      - password
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+    TokenResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          example: Bearer
+        expiresIn:
+          type: integer
+          example: 900
     UserResponse:
       type: object
       properties:
         id:
-          type: string
-          description: Keycloak account id (sub)
+          type: integer
+          format: int64
+          description: Account id (users.id, the sub claim of the token)
         email:
           type: string
         fullName:
@@ -1030,11 +1145,11 @@ components:
         teacherId:
           type: integer
           format: int64
+          description: obligatoriu de la F2; la F1 nu există
       required:
       - title
       - price
       - capacity
-      - teacherId
     CourseResponse:
       type: object
       properties:
@@ -1139,7 +1254,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Access token issued by Keycloak, realm online-school
+      description: 'Access token from POST /api/auth/login: HS256, 15 minutes, claims sub, email, name, role, permissions'
   responses:
     ServerError:
       description: 'Unexpected error: detail is always "Unexpected server error", never the exception message'

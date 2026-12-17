@@ -4,12 +4,12 @@ Contractul dintre `online-school-api`, `online-school-ai` și `online-school-cli
 
 ## Adresa de bază
 
-| Etapă | API | AI (`/api/assistant/`, `/mcp`) | Keycloak |
-|---|---|---|---|
-| până la O (api din IDE) | `http://localhost:8090` | `http://localhost:8083` | `http://localhost:8190` |
-| de la O (nginx, intrare unică) | `http://localhost:8190` | `http://localhost:8190` | `http://localhost:8190` |
+| Etapă | API | AI (`/api/assistant/`, `/mcp`) |
+|---|---|---|
+| până la O (api din IDE) | `http://localhost:8090` | `http://localhost:8083` |
+| de la O (nginx, intrare unică) | `http://localhost:8190` | `http://localhost:8190` |
 
-De la O, nginx rutează: `/api/assistant/` și `/mcp` → `online-school-ai`, `/api/` → `online-school-api`, `/realms/`, `/resources/`, `/admin/` → Keycloak; `/actuator/` → 404. Căile rămân cele de mai jos, nginx nu taie prefixe. Keycloak nu mai e publicat direct, dar emitentul rămâne `http://localhost:8190/realms/online-school` în toate etapele. Clientul își citește adresele din `config.json`.
+De la O, nginx rutează: `/api/assistant/` și `/mcp` → `online-school-ai`, `/api/` → `online-school-api`; `/actuator/` → 404. Căile rămân cele de mai jos, nginx nu taie prefixe. Clientul își citește adresele din `config.json`.
 
 ## Erori
 
@@ -22,7 +22,7 @@ La 400 de validare apare și `errors`: `{"title": "must not be blank"}`.
 | Cod | Când |
 |---|---|
 | 400 | corp sau parametri invalizi |
-| 401 | fără token sau token invalid (și pe rutele publice, dacă trimiți un token invalid sau expirat) |
+| 401 | rută protejată fără token sau cu token invalid / expirat; login greșit (pe rutele publice un token invalid se ignoră) |
 | 403 | token valid, fără permisiunea cerută |
 | 404 | resursa nu există (sau nu e a ta) |
 | 409 | regulă de business încălcată |
@@ -30,43 +30,35 @@ La 400 de validare apare și `errors`: `{"title": "must not be blank"}`.
 
 ## Autentificare
 
-Token Keycloak în `Authorization: Bearer <token>`. API-ul nu are rute de login sau de înregistrare și nu ține parole: conturile le creează adminul, în consola Keycloak (`http://localhost:8190/admin/`) sau cu `online-school-ops/create-user.sh`. Înregistrarea e oprită în realm.
+Conturile stau în API, în tabela `users` (de la F3a). Tokenul îl emite API-ul la login și se trimite în `Authorization: Bearer <token>`.
 
 | Cine | Cum apare contul | Rol |
 |---|---|---|
-| cursant | îl creează adminul | `STUDENT` |
-| profesor | îl creează adminul, cu același email ca fișa `Teacher` | `TEACHER` |
-| administrator | îl creează adminul | `ADMIN` |
+| cursant | se înregistrează singur, `POST /api/auth/register` cu `"role":"STUDENT"` | `STUDENT` |
+| profesor | se înregistrează singur, cu `"role":"TEACHER"` și același email ca fișa `Teacher` | `TEACHER` |
+| administrator | creat la pornirea API-ului din `ADMIN_EMAIL` / `ADMIN_PASSWORD`, dacă emailul nu există; prin înregistrare → 400 | `ADMIN` |
 
 | Rută | Acces | Corp | Răspuns |
 |---|---|---|---|
+| `POST /api/auth/register` | public | `RegisterRequest` | 201 `UserResponse` / 400 / 409 |
+| `POST /api/auth/login` | public | `LoginRequest` | 200 `TokenResponse` / 400 / 401 |
 | `GET /api/users/me` | autentificat | — | 200 `UserResponse` / 401 |
 
 ```
-UserResponse  {id, email, fullName, roles: [string], authorities: [string]}
+RegisterRequest {email, password (min. 8), fullName, role: STUDENT | TEACHER}
+LoginRequest    {email, password}
+TokenResponse   {accessToken, tokenType: "Bearer", expiresIn: 900}
+UserResponse    {id, email, fullName, roles: [string], authorities: [string]}
 ```
 
-`id` este id-ul contului din Keycloak (`sub`).
-
-Tokenul: RS256, emis de realm-ul `online-school`. API-ul verifică semnătura și `iss`. Folosește `sub`, `email`, `name` și `realm_access.roles`; permisiunile se deduc din rol, în cod. `online-school-ai` validează același token, față de același emitent.
-
-Clienții din realm:
-
-| Client | Tip | Pentru |
-|---|---|---|
-| `online-school-client` | public, PKCE | clientul web; redirect `http://localhost:5175/*` și `http://localhost:5176/*` (portul Playwright), origini `http://localhost:5175` și `http://localhost:5176` |
-| `online-school-cli` | public, parolă directă; poate cere scope-ul `mcp` | curl, Postman, teste, Claude Code |
-| `online-school-mcp` | resursa serverului MCP, fără login propriu | poartă rolurile uneltelor (vezi „MCP: autorizare”), din F5 |
-
-Nu există client public pentru aplicații MCP (în model: `online-shop-mcp-client`): fără descoperirea OAuth, nu are cine să-l folosească; tokenul pentru Claude Code se ia cu `online-school-cli`.
+- `id` este id-ul din `users` (același cu `sub` din token); `roles` = `["<rolul contului>"]`, `authorities` = permisiunile rolului.
+- Email folosit (fără diferență de majuscule) → 409 `Email '…' is already registered`. Email inexistent și parolă greșită → același 401, `Invalid email or password`.
+- Tokenul: HS256, semnat cu `JWT_SECRET`, valabil 15 minute. Claim-uri: `sub` (id-ul contului), `email`, `name`, `role`, `permissions`. Permisiunile se deduc din rol la login și se citesc din `permissions` la fiecare cerere.
 
 ```bash
-curl -s -d grant_type=password -d client_id=online-school-cli \
-  --data-urlencode "username=<email>" --data-urlencode "password=<parola>" \
-  http://localhost:8190/realms/online-school/protocol/openid-connect/token | jq -r .access_token
+curl -s -X POST http://localhost:8090/api/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"<email>","password":"<parola>"}' | jq -r .accessToken
 ```
-
-Pentru `/mcp` se adaugă `-d scope=mcp`.
 
 | Rol | Permisiuni |
 |---|---|
@@ -74,12 +66,15 @@ Pentru `/mcp` se adaugă `-d scope=mcp`.
 | `TEACHER` | `COURSE_WRITE_OWN`, `ENROLLMENT_READ_TEACHING`, `ENROLLMENT_COMPLETE_TEACHING` |
 | `ADMIN` | `COURSE_WRITE`, `TEACHER_WRITE`, `ENROLLMENT_READ_ALL` |
 
+Secțiunile despre `online-school-ai` și MCP sunt încă scrise pe Keycloak; se adaptează la conturile din API când ajungi la ele (F5, F6).
+
 Rolurile nu se moștenesc: adminul nu se înscrie la cursuri, profesorul nu are permisiunile adminului. Profesorul din token e legat de fișa lui `Teacher` pe `sub`, la prima cerere a profesorului pe o rută care are nevoie de fișă (`PUT /api/courses/{id}`, `GET /api/teaching/courses`), nu la `GET /api/users/me`; legarea e după email (comparație fără diferență de majuscule), o singură dată. Un `TEACHER` fără fișă nu are cursuri ale lui.
 
 ## Rută → permisiune → roluri
 
 | Rută | Permisiune | Roluri |
 |---|---|---|
+| `POST /api/auth/register`, `POST /api/auth/login` | public | oricine |
 | `GET /api/users/me` | autentificat | `STUDENT`, `TEACHER`, `ADMIN` |
 | `GET /api/teachers`, `GET /api/teachers/{id}` | public | oricine |
 | `GET /api/courses`, `GET /api/courses/{id}` | public | oricine |
