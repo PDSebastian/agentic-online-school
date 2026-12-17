@@ -2,9 +2,9 @@ spring:
   application:
     name: online-school-api
   datasource:
-    url: ${DB_URL:jdbc:mysql://localhost:3307/online_school}
-    username: ${DB_USERNAME:school}
-    password: ${DB_PASSWORD:school}
+    url: ${DB_URL:jdbc:mysql://localhost:5000/online_school_db}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:root}
   jpa:
     hibernate:
       ddl-auto: validate
